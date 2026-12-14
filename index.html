@@ -3127,6 +3127,14 @@ const meetResultsBeforeResultSort=meetResultsView;
 meetResultsView=function(meet){return meetResultsBeforeResultSort(meet).replace('<h3>Meet recap</h3>','<h3>Meet recap</h3>'+meetResultsSortControls())};
 window.addEventListener('change',event=>{const select=event.target.closest?.('[data-action="meet-results-sort"]');if(!select||state.role!=='coach'||state.preview||state.meetResultsEditing)return;event.stopImmediatePropagation();if(!['performance','alphabetical'].includes(select.value))return;state.meetResultsSort=select.value;render()},true);
 
+/* Keep the current conflict cell and scroll positions during live/save renders. */
+let conflictViewportRenderedKey=null;
+function conflictViewportKey(){return state.role==='coach'&&!state.preview&&state.coachPage==='team-management'&&state.teamManagementTab==='meet-conflicts'?`${state.user?.uid||''}:${state.seasonViewId||state.seasonSettings?.id||''}:${state.meetConflictsFilter||'all'}`:null}
+function captureConflictViewport(){const selectors=['main','.varsity-points-table-wrap'],containers=selectors.flatMap(selector=>[...document.querySelectorAll(selector)].map((node,index)=>({selector,index,top:node.scrollTop||0,left:node.scrollLeft||0}))),active=document.activeElement,focus=active?.matches?.('select[data-action="meet-conflict"]')?{meetId:active.dataset.meetId,athleteId:active.dataset.athleteId}:null;return{top:window.scrollY||0,left:window.scrollX||0,containers,focus}}
+function restoreConflictViewport(position){if(position.focus){const cell=[...document.querySelectorAll('select[data-action="meet-conflict"]')].find(input=>input.dataset.meetId===position.focus.meetId&&input.dataset.athleteId===position.focus.athleteId);if(cell&&!cell.disabled)cell.focus({preventScroll:true})}for(const item of position.containers){const node=document.querySelectorAll(item.selector)[item.index];if(node){node.scrollTop=item.top;node.scrollLeft=item.left}}window.scrollTo({top:position.top,left:position.left,behavior:'instant'})}
+const renderBeforeConflictViewport=render;
+render=function(){const key=conflictViewportKey(),position=key&&key===conflictViewportRenderedKey?captureConflictViewport():null;renderBeforeConflictViewport();conflictViewportRenderedKey=conflictViewportKey();if(position&&conflictViewportRenderedKey===key)restoreConflictViewport(position)};
+
 render();
 </script>
   </body>
