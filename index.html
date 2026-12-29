@@ -433,6 +433,52 @@ html,body{display:block!important;min-height:0!important;height:auto!important}
  }
 }
 </style>
+
+<style id="mvhs-phone-meet-timing">
+@media screen{
+ .phone-timing-field{display:contents}
+ .phone-timing-field>span,.phone-timing-filter{display:none}
+ @media(max-width:700px){
+  .meet-lap-times,.meet-relay-split-card{min-width:0;padding:14px}
+  .meet-lap-times .lap-timing-table,.meet-lap-times .lap-timing-rows{min-width:0;width:100%;overflow:visible}
+  .meet-lap-times .lap-timing-head{display:none}
+  .meet-lap-times .lap-timing-row{min-width:0!important;width:100%;max-width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 12px;align-items:start}
+  .meet-lap-times .lap-timing-row>strong{grid-column:1/-1;min-width:0;font-size:17px;line-height:1.4;overflow-wrap:break-word}
+  .meet-lap-times .lap-timing-row>strong small{font-size:12px;line-height:1.5}
+  .meet-lap-times .lap-timing-row input[type="hidden"],.meet-relay-split-card input[type="hidden"]{display:none!important}
+  .meet-lap-times .phone-timing-field,.meet-relay-split-card .phone-timing-field{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-width:0;margin:0}
+  .meet-lap-times .phone-timing-field>span,.meet-relay-split-card .phone-timing-field>span{display:block;font-size:12px;line-height:1.4;font-weight:800;color:#70685f}
+  .meet-lap-times .phone-timing-field input,.meet-lap-times .phone-timing-field select,.meet-relay-split-card .phone-timing-field input,.meet-relay-split-card .phone-timing-field select{grid-column:auto;width:100%;min-width:0;max-width:100%;min-height:46px;padding:10px;font-size:16px!important;line-height:1.4;border-radius:8px}
+  .meet-lap-times .phone-timing-field-round,.meet-lap-times .phone-timing-field-official{grid-column:1/-1;grid-template-columns:minmax(80px,.7fr) minmax(0,1fr);align-items:center;gap:10px}
+  .meet-lap-times .phone-timing-field-official{padding-top:10px;border-top:1px solid #e4dcd4}
+  .meet-lap-times .phone-timing-field-official input{font-weight:800;background:#fff8f2}
+  .meet-lap-times .lap-timing-event{margin:12px 0;border-radius:10px}
+  .meet-lap-times .lap-timing-event h4{font-size:18px;padding:12px}
+  .meet-lap-times .lap-athlete-group+.lap-athlete-group{border-top:5px solid #f3efeb}
+  .meet-lap-times .lap-add-round{min-height:40px;font-size:14px;margin:5px 10px 10px;padding:7px}
+  .meet-relay-split-card .meet-relay-split-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;min-width:0;padding:14px 12px;align-items:end}
+  .meet-relay-split-card .meet-relay-split-row>strong{grid-column:1/-1;grid-row:1;font-size:17px;line-height:1.4;min-width:0;overflow-wrap:break-word}
+  .meet-relay-split-card .meet-relay-split-group h4{font-size:17px;line-height:1.45;padding:12px;overflow-wrap:break-word}
+  .meet-lap-times .lap-save-button,.meet-relay-split-card form>.primary-button{width:100%;min-height:48px;justify-content:center;font-size:16px;white-space:normal}
+  .phone-timing-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:14px 0;padding:12px;border:1px solid #ead9cb;border-radius:10px;background:#fff8f2}
+  .phone-timing-filter>span{font-size:13px;font-weight:800;color:#904318}
+  .phone-timing-filter select{width:100%;min-width:0;max-width:100%;min-height:46px;padding:10px;font-size:16px!important;background:#fff;border:1px solid var(--line);border-radius:8px}
+  .meet-lap-times .phone-timing-filtered-out,.meet-relay-split-card .phone-timing-filtered-out{display:none!important}
+ }
+}
+</style>
+
+<style id="mvhs-phone-timing-save">
+.phone-timing-save{display:none}
+@media screen and (max-width:700px){
+ button.phone-timing-save{display:inline-flex;align-items:center;justify-content:center;position:fixed;right:12px;z-index:1005;width:auto;max-width:160px;min-height:44px;padding:10px 16px;border:1px solid #d95311;border-radius:999px;background:#f26522;color:#fff;box-shadow:0 3px 12px #241b1633;font-size:14px;font-weight:800;line-height:1.3;white-space:nowrap;cursor:pointer}
+ button.phone-timing-save[hidden]{display:none!important}
+ button.phone-timing-save:disabled{background:#b96337;border-color:#b96337;cursor:wait}
+ button.phone-timing-save:focus-visible{outline:3px solid #292b25;outline-offset:3px}
+ .meet-lap-times .phone-timing-field input,.meet-relay-split-card .phone-timing-field input{scroll-margin-bottom:75px}
+}
+@media print{.phone-timing-save{display:none!important}}
+</style>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
@@ -3375,6 +3421,55 @@ coachEditor=function(key,w){
  const context=coachWorkoutNoteContext(w,key),exercises=w.exercises||[],rows=exercises.map((ex,i)=>coachWorkoutExerciseCard(ex,i,context)).join('');
  return `<div class="coach-actions"><div><p class="eyebrow">${niceDate(key).toUpperCase()}</p><h2>${esc(w.title||'Workout')}</h2></div><button class="primary-button" data-action="edit">${icon('edit')} Edit workout</button></div><article class="builder-card coach-workout-plan"><span class="availability-badge">${esc(availabilityText(w,key))}</span><div class="coach-workout-overview">${w.focus?`<p>${esc(w.focus)}</p>`:''}<span class="coach-workout-count">${exercises.length} exercise${exercises.length===1?'':'s'}</span></div>${coachExpandableNotes(w.note,context,null,true)}<div class="coach-workout-cards">${rows||'<div class="attendance-no-workout">No exercises have been added yet. Choose Edit workout to add exercises.</div>'}</div>${coachWorkoutTrainingTip(w)}</article>`
 };
+
+/* Phone-only timing layout: the same fields and forms continue to save both layouts. */
+function phoneTimingField(control,label,kind){return `<label class="phone-timing-field phone-timing-field-${kind}"><span>${esc(label)}</span>${control}</label>`}
+function phoneTimingMarkup(html,kind){
+ if(kind==='laps')return html.replace(/<select\b[^>]*name="round-[^"]+"[^>]*>[\s\S]*?<\/select>/g,control=>phoneTimingField(control,'Round','round')).replace(/<input\b[^>]*name="lap-(?:\d+|__INDEX__)-(\d+)"[^>]*>/g,(control,lap)=>phoneTimingField(control,`Lap ${Number(lap)+1}`,'lap')).replace(/<input\b[^>]*name="official-[^"]+"[^>]*>/g,control=>phoneTimingField(control,control.includes('placeholder="Split"')?'Relay split':'Official time','official'));
+ return html.replace(/<select\b[^>]*name="leg-[^"]+"[^>]*>[\s\S]*?<\/select>/g,control=>phoneTimingField(control,'Relay leg','leg')).replace(/<input\b[^>]*name="split-[^"]+"[^>]*>/g,control=>phoneTimingField(control,'Split (seconds)','split'))
+}
+const meetLapTimingBeforePhone=meetLapTimingCard;
+meetLapTimingCard=function(meet){return phoneTimingMarkup(meetLapTimingBeforePhone(meet),'laps')};
+const meetRelaySplitBeforePhone=meetRelaySplitEditor;
+meetRelaySplitEditor=function(meet){return phoneTimingMarkup(meetRelaySplitBeforePhone(meet),'splits')};
+function phoneTimingFilter(card,kind){
+ const meet=selectedMeet();if(!meet)return;
+ const panel=kind==='laps'?[...card.querySelectorAll('.lap-team-panel')].find(el=>!el.hidden):card,groups=panel?[...panel.querySelectorAll(kind==='laps'?'.lap-timing-event':'.meet-relay-split-group')]:[];if(!groups.length){card.querySelector(`[data-phone-filter="${kind}"]`)?.remove();return}
+ let control=card.querySelector(`[data-phone-filter="${kind}"]`);if(!control){control=document.createElement('label');control.className='phone-timing-filter';control.dataset.phoneFilter=kind;const title=document.createElement('span');title.textContent=kind==='laps'?'Event to enter':'Relay team and round to enter';const select=document.createElement('select');select.dataset.phoneResultsKind=kind;control.append(title,select);card.querySelector('form')?.insertAdjacentElement('beforebegin',control)}
+ const select=control.querySelector('select'),key=JSON.stringify([meet.id,kind,kind==='laps'?(panel?.dataset.teamPanel||state.meetLapTimesTeam||'boys'):'all']),options=groups.map((group,index)=>({group,value:group.querySelector('h4')?.textContent.trim()||String(index)})),saved=state.phoneTimingSelections?.[key],chosen=saved==='all'||options.some(option=>option.value===saved)?saved:options[0].value;
+ select.replaceChildren();const all=document.createElement('option');all.value='all';all.textContent=kind==='laps'?'Show all events':'Show all relay teams';select.append(all);for(const item of options){const option=document.createElement('option');option.value=item.value;option.textContent=item.value;select.append(option)}select.value=chosen;select.setAttribute('aria-label',kind==='laps'?'Choose lap-time event':'Choose relay team and round');select.dataset.phoneResultsKey=key;
+ for(const {group,value}of options)group.classList.toggle('phone-timing-filtered-out',chosen!=='all'&&value!==chosen)
+}
+function enhancePhoneMeetTiming(){if(state.role!=='coach'||state.preview||state.coachPage!=='meets'||state.meetTab!=='results')return;const laps=document.querySelector('.meet-lap-times'),splits=document.querySelector('.meet-relay-split-card');if(laps?.querySelector('form'))phoneTimingFilter(laps,'laps');if(splits?.querySelector('form'))phoneTimingFilter(splits,'splits')}
+window.addEventListener('change',event=>{const select=event.target.closest?.('select[data-phone-results-kind]');if(!select)return;event.stopImmediatePropagation();state.phoneTimingSelections={...(state.phoneTimingSelections||{}),[select.dataset.phoneResultsKey]:select.value};phoneTimingFilter(select.closest('.meet-lap-times,.meet-relay-split-card'),select.dataset.phoneResultsKind)},true);
+window.addEventListener('click',event=>{if(event.target.closest?.('[data-action="meet-lap-team"]'))setTimeout(enhancePhoneMeetTiming,0)},true);
+const loadMeetResultsBeforePhone=loadMeetResultsSection;
+loadMeetResultsSection=function(details){loadMeetResultsBeforePhone(details);enhancePhoneMeetTiming()};
+const renderBeforePhoneMeetTiming=render;
+render=function(){renderBeforePhoneMeetTiming();enhancePhoneMeetTiming()};
+
+/* One compact save action follows the visible timing form on phones. */
+let phoneTimingSaveButton=null,phoneTimingSaveForm=null,phoneTimingSaveFrame=null;
+function phoneTimingSaveBounds(height,viewport,nav){const top=viewport?.offsetTop||0,bottom=Math.min(height,top+(viewport?.height||height)),navTop=nav&&nav.height>0&&nav.top>top&&nav.top<bottom?nav.top:bottom;return{top,bottom:navTop,bottomOffset:Math.max(12,height-navTop+12)}}
+function choosePhoneTimingSaveForm(forms,focused,top,bottom){const visible=forms.map(form=>{const rect=form.getBoundingClientRect();return{form,overlap:Math.max(0,Math.min(rect.bottom,bottom)-Math.max(rect.top,top))}}).filter(item=>item.overlap>0&&item.form.getClientRects().length);return visible.find(item=>item.form===focused)?.form||visible.sort((a,b)=>b.overlap-a.overlap)[0]?.form||null}
+function updatePhoneTimingSave(){
+ const enabled=state.role==='coach'&&!state.preview&&state.coachPage==='meets'&&state.meetTab==='results'&&window.matchMedia('(max-width:700px)').matches;
+ if(!enabled){phoneTimingSaveButton?.remove();phoneTimingSaveButton=null;phoneTimingSaveForm=null;return}
+ const nav=document.querySelector('.mobile-nav.coach-mobile-nav'),bounds=phoneTimingSaveBounds(window.innerHeight,window.visualViewport,nav?.getBoundingClientRect()),forms=[...document.querySelectorAll('form[data-form="meet-lap-times"],form[data-form="meet-relay-splits"]')],focused=document.activeElement?.closest?.('form[data-form="meet-lap-times"],form[data-form="meet-relay-splits"]'),form=choosePhoneTimingSaveForm(forms,focused,bounds.top,bounds.bottom);
+ phoneTimingSaveForm=form;if(!form){if(phoneTimingSaveButton)phoneTimingSaveButton.hidden=true;return}
+ if(!phoneTimingSaveButton?.isConnected){phoneTimingSaveButton=document.createElement('button');phoneTimingSaveButton.type='button';phoneTimingSaveButton.className='phone-timing-save';phoneTimingSaveButton.dataset.phoneTimingSave='yes';document.body.append(phoneTimingSaveButton)}
+ const laps=form.dataset.form==='meet-lap-times',saving=/^Saving\b/i.test(String(laps?state.meetLapTimesStatus:state.meetRelaySplitStatus)),original=form.querySelector('button[type="submit"],button.primary-button');phoneTimingSaveButton.hidden=false;phoneTimingSaveButton.style.bottom=`${bounds.bottomOffset}px`;phoneTimingSaveButton.textContent=saving?'Saving…':laps?'Save laps':'Save splits';phoneTimingSaveButton.disabled=saving||!!original?.disabled;phoneTimingSaveButton.setAttribute('aria-label',laps?'Save entered lap times':'Save entered relay splits')
+}
+function schedulePhoneTimingSave(){if(phoneTimingSaveFrame!==null)return;phoneTimingSaveFrame=requestAnimationFrame(()=>{phoneTimingSaveFrame=null;updatePhoneTimingSave()})}
+window.addEventListener('click',event=>{const button=event.target.closest?.('[data-phone-timing-save]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();const form=phoneTimingSaveForm;if(button.disabled||!form?.isConnected)return;const original=form.querySelector('button[type="submit"],button.primary-button');if(original?.disabled)return;if(typeof form.requestSubmit==='function')form.requestSubmit(original||undefined);else original?.click()},true);
+window.addEventListener('scroll',schedulePhoneTimingSave,{passive:true});
+window.addEventListener('resize',schedulePhoneTimingSave,{passive:true});
+window.visualViewport?.addEventListener('resize',schedulePhoneTimingSave,{passive:true});
+window.visualViewport?.addEventListener('scroll',schedulePhoneTimingSave,{passive:true});
+document.addEventListener('focusin',schedulePhoneTimingSave,true);
+document.addEventListener('toggle',schedulePhoneTimingSave,true);
+const renderBeforePhoneTimingSave=render;
+render=function(){renderBeforePhoneTimingSave();updatePhoneTimingSave();schedulePhoneTimingSave()};
 render();
 </script>
   </body>
