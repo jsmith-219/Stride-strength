@@ -479,6 +479,18 @@ html,body{display:block!important;min-height:0!important;height:auto!important}
 }
 @media print{.phone-timing-save{display:none!important}}
 </style>
+
+<style id="mvhs-phone-shared-save">
+@media screen and (max-width:700px){
+ .meet-entry-save-bar[data-entry-save-bar]{position:static;box-shadow:none;padding:9px 12px;gap:8px;margin:8px 0;align-items:center}
+ .meet-entry-save-bar[data-entry-save-bar]>div:first-child{min-width:0;flex:1}
+ .meet-entry-save-bar[data-entry-save-bar] strong{font-size:14px;line-height:1.4}
+ .meet-entry-save-bar[data-entry-save-bar] small{display:none}
+ .meet-entry-save-bar[data-entry-save-bar] button[data-action="meet-entry-save"]{display:none}
+ .meet-entry-save-bar[data-entry-save-bar] button[data-action="meet-entry-discard"]{font-size:12px;min-height:36px;padding:7px 9px}
+ .meet-entry-save-bar.bottom[data-entry-save-bar]{display:none}
+}
+</style>
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
@@ -3453,15 +3465,17 @@ let phoneTimingSaveButton=null,phoneTimingSaveForm=null,phoneTimingSaveFrame=nul
 function phoneTimingSaveBounds(height,viewport,nav){const top=viewport?.offsetTop||0,bottom=Math.min(height,top+(viewport?.height||height)),navTop=nav&&nav.height>0&&nav.top>top&&nav.top<bottom?nav.top:bottom;return{top,bottom:navTop,bottomOffset:Math.max(12,height-navTop+12)}}
 function choosePhoneTimingSaveForm(forms,focused,top,bottom){const visible=forms.map(form=>{const rect=form.getBoundingClientRect();return{form,overlap:Math.max(0,Math.min(rect.bottom,bottom)-Math.max(rect.top,top))}}).filter(item=>item.overlap>0&&item.form.getClientRects().length);return visible.find(item=>item.form===focused)?.form||visible.sort((a,b)=>b.overlap-a.overlap)[0]?.form||null}
 function updatePhoneTimingSave(){
- const enabled=state.role==='coach'&&!state.preview&&state.coachPage==='meets'&&state.meetTab==='results'&&window.matchMedia('(max-width:700px)').matches;
- if(!enabled){phoneTimingSaveButton?.remove();phoneTimingSaveButton=null;phoneTimingSaveForm=null;return}
- const nav=document.querySelector('.mobile-nav.coach-mobile-nav'),bounds=phoneTimingSaveBounds(window.innerHeight,window.visualViewport,nav?.getBoundingClientRect()),forms=[...document.querySelectorAll('form[data-form="meet-lap-times"],form[data-form="meet-relay-splits"]')],focused=document.activeElement?.closest?.('form[data-form="meet-lap-times"],form[data-form="meet-relay-splits"]'),form=choosePhoneTimingSaveForm(forms,focused,bounds.top,bounds.bottom);
- phoneTimingSaveForm=form;if(!form){if(phoneTimingSaveButton)phoneTimingSaveButton.hidden=true;return}
+ const enabled=!!state.user&&!state.preview&&['coach','athlete'].includes(state.role)&&window.matchMedia('(max-width:700px)').matches;
+ if(!enabled){phoneTimingSaveButton?.remove();phoneTimingSaveButton=null;phoneTimingSaveForm=null;phoneSaveTarget=null;return}
+ const nav=document.querySelector('.mobile-nav'),bounds=phoneTimingSaveBounds(window.innerHeight,window.visualViewport,nav?.getBoundingClientRect()),candidates=phoneSaveCandidates(),focused=document.activeElement;
+ const visible=candidates.map(item=>{const rect=item.region.getBoundingClientRect();return{...item,overlap:Math.max(0,Math.min(rect.bottom,bounds.bottom)-Math.max(rect.top,bounds.top)),height:rect.height||rect.bottom-rect.top}}).filter(item=>item.overlap>0&&item.region.getClientRects().length);
+ const focusedTargets=visible.filter(item=>item.region.contains(focused)).sort((a,b)=>a.height-b.height),target=focusedTargets[0]||visible.sort((a,b)=>b.overlap-a.overlap)[0];
+ phoneSaveTarget=target||null;phoneTimingSaveForm=target?.form||null;if(!target){if(phoneTimingSaveButton)phoneTimingSaveButton.hidden=true;return}
  if(!phoneTimingSaveButton?.isConnected){phoneTimingSaveButton=document.createElement('button');phoneTimingSaveButton.type='button';phoneTimingSaveButton.className='phone-timing-save';phoneTimingSaveButton.dataset.phoneTimingSave='yes';document.body.append(phoneTimingSaveButton)}
- const laps=form.dataset.form==='meet-lap-times',saving=/^Saving\b/i.test(String(laps?state.meetLapTimesStatus:state.meetRelaySplitStatus)),original=form.querySelector('button[type="submit"],button.primary-button');phoneTimingSaveButton.hidden=false;phoneTimingSaveButton.style.bottom=`${bounds.bottomOffset}px`;phoneTimingSaveButton.textContent=saving?'Saving…':laps?'Save laps':'Save splits';phoneTimingSaveButton.disabled=saving||!!original?.disabled;phoneTimingSaveButton.setAttribute('aria-label',laps?'Save entered lap times':'Save entered relay splits')
+ const busy=phoneSaveBusy(target),disabled=busy||target.button.disabled||target.button.matches(':disabled');phoneTimingSaveButton.hidden=false;phoneTimingSaveButton.style.bottom=`${bounds.bottomOffset}px`;phoneTimingSaveButton.textContent=busy?'Saving…':target.label;phoneTimingSaveButton.disabled=disabled;phoneTimingSaveButton.setAttribute('aria-label',target.label)
 }
 function schedulePhoneTimingSave(){if(phoneTimingSaveFrame!==null)return;phoneTimingSaveFrame=requestAnimationFrame(()=>{phoneTimingSaveFrame=null;updatePhoneTimingSave()})}
-window.addEventListener('click',event=>{const button=event.target.closest?.('[data-phone-timing-save]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();const form=phoneTimingSaveForm;if(button.disabled||!form?.isConnected)return;const original=form.querySelector('button[type="submit"],button.primary-button');if(original?.disabled)return;if(typeof form.requestSubmit==='function')form.requestSubmit(original||undefined);else original?.click()},true);
+window.addEventListener('click',event=>{const button=event.target.closest?.('[data-phone-timing-save]');if(!button)return;event.preventDefault();event.stopImmediatePropagation();activatePhoneSave()},true);
 window.addEventListener('scroll',schedulePhoneTimingSave,{passive:true});
 window.addEventListener('resize',schedulePhoneTimingSave,{passive:true});
 window.visualViewport?.addEventListener('resize',schedulePhoneTimingSave,{passive:true});
@@ -3470,6 +3484,34 @@ document.addEventListener('focusin',schedulePhoneTimingSave,true);
 document.addEventListener('toggle',schedulePhoneTimingSave,true);
 const renderBeforePhoneTimingSave=render;
 render=function(){renderBeforePhoneTimingSave();updatePhoneTimingSave();schedulePhoneTimingSave()};
+
+/* Contextual mobile save uses only existing save buttons and submit handlers. */
+let phoneSaveTarget=null;
+const phoneSaveFormLabels={'meet-lap-times':'Save laps','meet-relay-splits':'Save splits','manual-athlete-results':'Save results','manual-relay-result':'Save relay','edit-saved-meet-results':'Save changes','save-meet-results':'Save results','save-meet-relay-results':'Save relays','meet-details':'Save meet','exercise-library-save':'Save exercise','season-goals':'Save goals','physical-season-settings':'Save dates'};
+function phoneSaveCandidates(){
+ const candidates=[];
+ // Dialogs already contain their own save controls; keep the floating action behind them hidden.
+ if([...document.querySelectorAll('[role="dialog"],.practice-edit-backdrop,.profile-setup-backdrop,.workout-create-backdrop,.athlete-barcode-backdrop')].some(el=>el.getClientRects().length))return candidates;
+ for(const form of document.querySelectorAll('form[data-form]')){const label=phoneSaveFormLabels[form.dataset.form];if(!label||!form.getClientRects().length)continue;const button=form.querySelector('button[type="submit"],button.primary-button:not([type="button"])');if(button)candidates.push({form,button,region:form,label,kind:form.dataset.form})}
+ const add=(selector,label,regionSelector,kind)=>{const button=document.querySelector(selector);if(!button||!button.isConnected)return;const region=document.querySelector(regionSelector)||button.closest('main');if(region&&region.getClientRects().length)candidates.push({button,region,label,kind})};
+ if(state.role==='coach'){
+  if(state.coachPage==='meets'&&state.meetTab==='events')add('[data-entry-save-bar] [data-action="meet-entry-save"]','Save entries','.meet-event-list','entries');
+  if(state.coachPage==='workout'&&state.editing&&!state.libraryTemplateDraft)add('.coach-actions [data-action="edit"]','Save workout','.builder-card','workout');
+  if(state.libraryTemplateDraft&&state.libraryTemplateDraft.mode!=='view')add('[data-action="library-save-template"]','Save workout','.library-template-builder','library-workout');
+  if(state.coachPage==='team-management'&&state.teamManagementTab==='practice-schedule')add('[data-action="schedule-save"]','Save schedule','.practice-schedule-card','schedule');
+  if(state.coachPage==='athletes')add('[data-action="save-athlete"]','Save athlete','.athlete-form','athlete');
+ }
+ return candidates
+}
+function phoneSaveBusy(target){if(target.kind==='meet-lap-times')return /^Saving\b/i.test(String(state.meetLapTimesStatus));if(target.kind==='meet-relay-splits')return /^Saving\b/i.test(String(state.meetRelaySplitStatus));return /^Saving\b/i.test(target.button.textContent.trim())}
+function activatePhoneSave(){
+ if(state.preview||!state.user||!window.matchMedia('(max-width:700px)').matches)return;if(phoneSaveTarget&&!phoneSaveTarget.button.isConnected)updatePhoneTimingSave();const target=phoneSaveTarget;if(!target||!target.button.isConnected||target.button.disabled||target.button.matches(':disabled')||phoneSaveBusy(target))return;
+ if(target.form){if(!target.form.isConnected)return;if(typeof target.form.requestSubmit==='function')target.form.requestSubmit(target.button);else target.button.click()}else target.button.click();schedulePhoneTimingSave()
+}
+const refreshEntrySaveBarsBeforePhone=refreshMeetEntrySaveBars;
+refreshMeetEntrySaveBars=function(...args){const result=refreshEntrySaveBarsBeforePhone(...args);schedulePhoneTimingSave();return result};
+document.addEventListener('input',schedulePhoneTimingSave,true);
+document.addEventListener('change',schedulePhoneTimingSave,true);
 render();
 </script>
   </body>
