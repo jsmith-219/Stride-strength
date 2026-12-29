@@ -441,7 +441,8 @@ const availabilityText=(w,key=today)=>w?.releaseOverride===true?'Released early 
 const elapsed=(start,end)=>{if(!start||!end)return '—';const minutes=Math.max(0,Math.round((new Date(end)-new Date(start))/60000));return minutes<60?`${minutes} min`:`${Math.floor(minutes/60)} hr ${minutes%60} min`};
 const initials=(name='Athlete')=>name.split(/\s+/).map(x=>x[0]).join('').slice(0,2).toUpperCase();
 const nameSortKey=name=>{const clean=String(name||'').trim().replace(/\s+/g,' ');if(!clean)return '';if(clean.includes(',')){const [last,...rest]=clean.split(',');return `${last.trim()}\u0000${rest.join(',').trim()}`.toLocaleLowerCase()}const [first,...surname]=clean.split(' ');return `${surname.join(' ')||first}\u0000${surname.length?first:''}`.toLocaleLowerCase()};
-const sortByLastName=(a,b)=>nameSortKey(a?.name).localeCompare(nameSortKey(b?.name),undefined,{sensitivity:'base',numeric:true})||(a?.name||'').localeCompare(b?.name||'',undefined,{sensitivity:'base',numeric:true});
+const siteNameCollator=new Intl.Collator(undefined,{sensitivity:'base',numeric:true});
+const sortByLastName=(a,b)=>siteNameCollator.compare(nameSortKey(a?.name),nameSortKey(b?.name))||siteNameCollator.compare(a?.name||'',b?.name||'');
 function athleteMaxEntries(person){return Object.entries({squat:0,bench:0,deadlift:0,frontSquat:0,pushPressJerk:0,...(person?.maxes||{})})}
 function athleteMaxLabel(lift){return({squat:'Squat',bench:'Bench',deadlift:'Deadlift',frontSquat:'Front Squat',pushPressJerk:'Push Press/Jerk'})[lift]||String(lift||'')}
 const sampleAthlete={id:'preview',name:'Sample Athlete',event:'Track & Field',initials:'SA',maxes:{squat:200,bench:120,deadlift:240,frontSquat:0,pushPressJerk:0}};
@@ -481,7 +482,7 @@ function coachAttendancePanel(a){const progress=state.allProgress[a.id]||{},atte
 const code39Patterns={'0':'101001101101','1':'110100101011','2':'101100101011','3':'110110010101','4':'101001101011','5':'110100110101','6':'101100110101','7':'101001011011','8':'110100101101','9':'101100101101','A':'110101001011','B':'101101001011','C':'110110100101','D':'101011001011','E':'110101100101','F':'101101100101','G':'101010011011','H':'110101001101','I':'101101001101','J':'101011001101','K':'110101010011','L':'101101010011','M':'110110101001','N':'101011010011','O':'110101101001','P':'101101101001','Q':'101010110011','R':'110101011001','S':'101101011001','T':'101011011001','U':'110010101011','V':'100110101011','W':'110011010101','X':'100101101011','Y':'110010110101','Z':'100110110101','-':'100101011011','.':'110010101101',' ':'100110101101','$':'100100100101','/':'100100101001','+':'100101001001','%':'101001001001','*':'100101101101'};
 const practiceCode=()=>`PRA-${Math.random().toString(36).slice(2,8).toUpperCase()}`;
 function barcodeSvg(value){const encoded=`*${String(value).toUpperCase()}*`.split('').map(c=>code39Patterns[c]||code39Patterns['-']).join('0'),quiet=10,width=encoded.length+quiet*2,bars=[...encoded].map((bit,i)=>bit==='1'?`<rect x="${i+quiet}" y="0" width="1" height="42"/>`:'').join('');return `<svg role="img" aria-label="Barcode ${esc(value)}" viewBox="0 0 ${width} 42" preserveAspectRatio="none"><g fill="#000">${bars}</g></svg>`}
-const practiceActive=()=>state.practiceAthletes.filter(a=>a.active!==false&&(practiceSeasonAthleteVisible(a))&&(!['today','history'].includes(state.practiceTab)||state.practiceTeam==='all'||a.team===state.practiceTeam)).sort(sortByLastName);
+const practiceActive=()=>meetResultsMemoValue('practiceActive',()=>state.practiceAthletes.filter(a=>a.active!==false&&(practiceSeasonAthleteVisible(a))&&(!['today','history'].includes(state.practiceTab)||state.practiceTeam==='all'||a.team===state.practiceTeam)).sort(sortByLastName)).slice();
 function practiceTeamFilter(){return `<div class="practice-team-filter" role="group" aria-label="Filter practice roster"><button data-action="practice-team" data-team="all" class="${state.practiceTeam==='all'?'active':''}">All</button><button data-action="practice-team" data-team="boys" class="${state.practiceTeam==='boys'?'active':''}">Boys</button><button data-action="practice-team" data-team="girls" class="${state.practiceTeam==='girls'?'active':''}">Girls</button></div>`}
 const practiceRecords=(date=state.practiceDate)=>scopedPracticeRecords(date);
 const practiceTime=value=>value?new Date(value).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'—';
@@ -834,7 +835,7 @@ function siteEventOrderKey(event,meet=null){
 function compareMeetEvents(a,b,meet=null){
  // Relay meets retain the schedule the coaches explicitly arranged.
  if(meetIsRelayMeet(meet)&&Array.isArray(meet?.customEventSchedule)){const ai=meet.customEventSchedule.findIndex(item=>item.event===a),bi=meet.customEventSchedule.findIndex(item=>item.event===b);if(ai>=0||bi>=0){const difference=(ai<0?10000:ai)-(bi<0?10000:bi);if(difference)return difference}}
- return siteEventOrderKey(a,meet)-siteEventOrderKey(b,meet)||String(a||'').localeCompare(String(b||''),undefined,{numeric:true,sensitivity:'base'})
+ return siteEventOrderKey(a,meet)-siteEventOrderKey(b,meet)||siteNameCollator.compare(String(a||''),String(b||''))
 }
 function orderedMeetEvents(events,meet=null){return [...events].sort((a,b)=>compareMeetEvents(a,b,meet))}
 const allMeetEvents=()=>meetResultsMemoValue('events',()=>orderedMeetEvents(Object.values(HIGH_SCHOOL_EVENTS).flat())).slice();
@@ -2206,7 +2207,7 @@ const performanceTrendDetailsStyle=document.createElement('style');performanceTr
 function weightAttendanceGroupFilter(){const group=state.weightAttendanceGroupFilter||'all';return workoutGroupLabels[group]?group:'all'}
 function weightAttendanceAthletes(){const filter=weightAttendanceGroupFilter();return state.athletes.filter(person=>person.active!==false&&(filter==='all'||athleteWorkoutGroup(person)===filter)).sort(sortByLastName)}
 function weightAttendancePracticeInfo(person,date){
-  const roster=state.practiceAthletes.find(record=>record.id===person.practiceAthleteId)||state.practiceAthletes.find(record=>record.linkedUid===person.id);
+  const roster=siteLinkedPracticeAthlete(person);
   if(!roster)return{status:'unlinked',label:'Not linked'};
   const raw=state.practiceAttendance[date]?.records?.[roster.id]?.status||'',status=raw==='absent'?'unexcused':raw,labels={present:'Present',late:'Late',excused:'Excused',sick:'Sick',unexcused:'Unexcused'};
   if(labels[status])return{status,label:labels[status]};return date>today?{status:'upcoming',label:'Upcoming'}:{status:'not-recorded',label:'Not recorded'};
@@ -2339,12 +2340,23 @@ function athletePortalPublication(meet,athleteId){
 }
 function athletePortalFingerprint(value){const ordered=item=>Array.isArray(item)?item.map(ordered):item&&typeof item==='object'?Object.fromEntries(Object.keys(item).sort().map(key=>[key,ordered(item[key])])):item;return JSON.stringify(ordered(value))}
 const athletePortalPublished=new Map;
-async function loadAthletePortalPublicationCache(){state.athletePortalSyncReady=false;const [infos,assignments]=await Promise.all([getDocs(collection(db,'athleteMeetInfo')),getDocs(collection(db,'athleteMeetAssignments'))]);const byAssignment=new Map(assignments.docs.map(d=>[d.id,d.data()]));athletePortalPublished.clear();for(const row of infos.docs){const assignment=byAssignment.get(row.id);if(!assignment)continue;const strip=record=>Object.fromEntries(Object.entries(record).filter(([key])=>key!=='updatedAt'));athletePortalPublished.set(row.id,athletePortalFingerprint({info:strip(row.data()),assignment:strip(assignment)}))}state.athletePortalSyncReady=true;queueAthletePortalSync()}
+async function loadAthletePortalPublicationCache(){athletePortalLastSyncedInputs=null;state.athletePortalSyncReady=false;const [infos,assignments]=await Promise.all([getDocs(collection(db,'athleteMeetInfo')),getDocs(collection(db,'athleteMeetAssignments'))]);const byAssignment=new Map(assignments.docs.map(d=>[d.id,d.data()]));athletePortalPublished.clear();for(const row of infos.docs){const assignment=byAssignment.get(row.id);if(!assignment)continue;const strip=record=>Object.fromEntries(Object.entries(record).filter(([key])=>key!=='updatedAt'));athletePortalPublished.set(row.id,athletePortalFingerprint({info:strip(row.data()),assignment:strip(assignment)}))}state.athletePortalSyncReady=true;queueAthletePortalSync()}
 
-syncAthleteMeet=async function(meet,athleteId){const person=meetAthlete(athleteId);if(!person?.linkedUid)return;const key=`${meet.id}--${person.linkedUid}`,publication=athletePortalPublication(meet,athleteId),batch=writeBatch(db);if(publication){batch.set(doc(db,'athleteMeetInfo',key),{...publication.info,updatedAt:serverTimestamp()});batch.set(doc(db,'athleteMeetAssignments',key),{...publication.assignment,updatedAt:serverTimestamp()})}else{batch.delete(doc(db,'athleteMeetInfo',key));batch.delete(doc(db,'athleteMeetAssignments',key))}await batch.commit();athletePortalPublished.set(key,athletePortalFingerprint(publication))};
+syncAthleteMeet=async function(meet,athleteId,preparedPublication=undefined){const person=meetAthlete(athleteId);if(!person?.linkedUid)return;const key=`${meet.id}--${person.linkedUid}`,publication=preparedPublication===undefined?athletePortalPublication(meet,athleteId):preparedPublication,fingerprint=athletePortalFingerprint(publication);if(athletePortalPublished.get(key)===fingerprint)return;const batch=writeBatch(db);if(publication){batch.set(doc(db,'athleteMeetInfo',key),{...publication.info,updatedAt:serverTimestamp()});batch.set(doc(db,'athleteMeetAssignments',key),{...publication.assignment,updatedAt:serverTimestamp()})}else{batch.delete(doc(db,'athleteMeetInfo',key));batch.delete(doc(db,'athleteMeetAssignments',key))}await batch.commit();athletePortalPublished.set(key,fingerprint)};
 let athletePortalSyncTimer=null,athletePortalSyncRunning=false,athletePortalSyncAgain=false;
 function queueAthletePortalSync(){if(state.role!=='coach'||!state.user||!state.athletePortalSyncReady)return;if(athletePortalSyncTimer)clearTimeout(athletePortalSyncTimer);athletePortalSyncTimer=setTimeout(()=>{athletePortalSyncTimer=null;refreshAthletePortalPublications().catch(error=>console.error('Athlete portal publication',error))},500)}
-async function refreshAthletePortalPublications(){if(state.role!=='coach'||!state.user)return;if(athletePortalSyncRunning){athletePortalSyncAgain=true;return}athletePortalSyncRunning=true;const user=state.user.uid;let failed=false;try{for(const meet of allMeetRecords()){for(const id of Object.keys(meet.roster||{})){if(state.role!=='coach'||state.user?.uid!==user)return;const person=meetAthlete(id);if(!person?.linkedUid)continue;const key=`${meet.id}--${person.linkedUid}`,fingerprint=athletePortalFingerprint(athletePortalPublication(meet,id));if(athletePortalPublished.get(key)!==fingerprint)await syncAthleteMeet(meet,id)}}state.athletePortalSyncError=''}catch(error){failed=true;state.athletePortalSyncError='Athlete meet pages could not be updated. Check your connection, then refresh the page.';console.error('Could not update athlete meet pages',error)}finally{athletePortalSyncRunning=false;if(athletePortalSyncAgain&&!failed){athletePortalSyncAgain=false;queueAthletePortalSync()}}}
+async function refreshAthletePortalPublications(){
+ if(state.role!=='coach'||!state.user)return;if(athletePortalSyncRunning){athletePortalSyncAgain=true;return}
+ const inputs=athletePortalSyncInputKey();if(inputs===athletePortalLastSyncedInputs&&!state.athletePortalSyncError)return;
+ athletePortalSyncRunning=true;const user=state.user.uid;let failed=false;
+ try{for(const meet of allMeetRecords()){
+  if(state.role!=='coach'||state.user?.uid!==user)return;
+  const prepared=withMeetResultsRenderCache(()=>Object.keys(meet.roster||{}).flatMap(id=>{const person=meetAthlete(id);if(!person?.linkedUid)return[];const key=`${meet.id}--${person.linkedUid}`,publication=athletePortalPublication(meet,id),fingerprint=athletePortalFingerprint(publication);return athletePortalPublished.get(key)===fingerprint?[]:[{id,publication}]}));
+  for(const item of prepared){if(state.role!=='coach'||state.user?.uid!==user)return;await syncAthleteMeet(meet,item.id,item.publication)}
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }state.athletePortalSyncError='';athletePortalLastSyncedInputs=inputs
+ }catch(error){failed=true;state.athletePortalSyncError='Athlete meet pages could not be updated. Check your connection, then refresh the page.';console.error('Could not update athlete meet pages',error)}finally{athletePortalSyncRunning=false;if(athletePortalSyncAgain&&!failed){athletePortalSyncAgain=false;queueAthletePortalSync()}}
+}
 const connectDataBeforeRestoredPortal=connectData;
 connectData=async function(){await connectDataBeforeRestoredPortal();if(state.role==='coach'&&state.user){try{await loadAthletePortalPublicationCache()}catch(error){state.athletePortalSyncError='Athlete meet pages could not be updated. Refresh when your connection is available.';console.error('Athlete portal cache',error);render()}return}if(state.role!=='athlete'||!state.user||state.archived)return;const uid=state.user.uid;
  state.dataUnsubs.push(onSnapshot(doc(db,'teamManagementSettings','season'),snap=>{acceptSeasonSettings(snap.exists()?snap.data():null);render()}));
@@ -3257,7 +3269,34 @@ function meetResultsLazySummary(meet,kind){const manual=kind==='manual',status=m
 function loadMeetResultsSection(details){if(!details.open||!details.dataset.resultsLazy||!details.isConnected||state.role!=='coach'||state.preview||state.coachPage!=='meets'||state.meetTab!=='results')return;const meet=selectedMeet();if(!meet||meet.id!==details.dataset.meetId)return;const kind=details.dataset.resultsLazy;try{const html=withMeetResultsRenderCache(()=>{const previous=meetResultsLazyBuilding;meetResultsLazyBuilding=true;try{return kind==='manual'?meetManualResultsCard(meet):meetLapTimingCard(meet)}finally{meetResultsLazyBuilding=previous}}),template=document.createElement('template');template.innerHTML=html;const section=template.content.firstElementChild;if(!section)return;details.innerHTML=section.innerHTML;delete details.dataset.resultsLazy}catch(error){console.error(error);alert(`This section could not open: ${error.message}. Close it and open it again to retry.`)}}
 document.addEventListener('toggle',event=>{if(event.target.matches?.('details[data-results-lazy]'))loadMeetResultsSection(event.target)},true);
 const renderBeforeResultsSpeed=render;
-render=function(){return state.role==='coach'&&!state.preview&&state.coachPage==='meets'&&state.meetTab==='results'?withMeetResultsRenderCache(()=>renderBeforeResultsSpeed()):renderBeforeResultsSpeed()};
+render=function(){return state.user&&!state.preview?withMeetResultsRenderCache(()=>renderBeforeResultsSpeed()):renderBeforeResultsSpeed()};
+
+/* Shared read-only work is reused within one draw; nothing persists between draws. */
+function siteLinkedPracticeAthlete(person){if(!meetResultsRenderCache)return state.practiceAthletes.find(a=>a.id===person.practiceAthleteId)||state.practiceAthletes.find(a=>a.linkedUid===person.id);const links=meetResultsMemoValue('practiceLinks',()=>{const byId=new Map,byUid=new Map;for(const row of state.practiceAthletes){if(!byId.has(row.id))byId.set(row.id,row);if(!byUid.has(row.linkedUid))byUid.set(row.linkedUid,row)}return{byId,byUid}});return links.byId.get(person.practiceAthleteId)||links.byUid.get(person.id)}
+const scopedPracticeRecordsBeforeSpeed=scopedPracticeRecords;
+scopedPracticeRecords=function(date){return meetResultsMemoValue(`practiceDay:${date}`,()=>scopedPracticeRecordsBeforeSpeed(date))};
+const workoutForGroupBeforeSpeed=workoutForGroup;
+workoutForGroup=function(date,group){return meetResultsMemoValue(JSON.stringify(['workoutForGroup',date,group]),()=>workoutForGroupBeforeSpeed(date,group))};
+const performanceSeasonMeetsBeforeSpeed=performanceSeasonMeets;
+performanceSeasonMeets=function(){return meetResultsMemoValue('performanceSeasonMeets',()=>performanceSeasonMeetsBeforeSpeed()).slice()};
+const performanceFilteredBeforeSpeed=performanceFilteredResults;
+performanceFilteredResults=function(){return meetResultsMemoValue('performanceFiltered',()=>performanceFilteredBeforeSpeed()).slice()};
+const performanceSplitsBeforeSpeed=performanceRelaySplitRows;
+performanceRelaySplitRows=function(){return meetResultsMemoValue('performanceSplits',()=>performanceSplitsBeforeSpeed()).slice()};
+const performanceTeamsBeforeSpeed=performanceAthleteRelayTeamRows;
+performanceAthleteRelayTeamRows=function(){return meetResultsMemoValue('performanceTeams',()=>performanceTeamsBeforeSpeed()).slice()};
+const varsityScoreDataBeforeSpeed=varsityMeetScoreData;
+varsityMeetScoreData=function(meet){return meetResultsMemoMeet('varsityScores',meet,()=>varsityScoreDataBeforeSpeed(meet))};
+const varsityPointTableBeforeSpeed=varsityPointTableData;
+varsityPointTableData=function(){return meetResultsMemoValue('varsityPointTable',()=>varsityPointTableBeforeSpeed())};
+const multiDayProjectionBeforeSpeed=multiDayProjection;
+multiDayProjection=function(meet,date=multiDaySelectedDate(meet)){if(!meetResultsRenderCache)return multiDayProjectionBeforeSpeed(meet,date);const days=meetResultsMemoMeet('projectedDays',meet,()=>new Map);if(!days.has(date))days.set(date,multiDayProjectionBeforeSpeed(meet,date));return days.get(date)};
+const athleteSeasonResultsBeforeSpeed=athletePortalSeasonResults;
+athletePortalSeasonResults=function(){return meetResultsMemoValue('athleteSeasonResults',()=>athleteSeasonResultsBeforeSpeed()).slice()};
+const athleteRawResultsBeforeSpeed=athletePortalRawResults;
+athletePortalRawResults=function(){return meetResultsMemoValue('athleteRawResults',()=>athleteRawResultsBeforeSpeed()).slice()};
+let athletePortalLastSyncedInputs=null;
+function athletePortalSyncInputKey(){return JSON.stringify([state.user?.uid,allMeetRecords(),state.practiceAthletes,state.seasonSettings,state.seasonRegistry,state.seasonArchives])}
 render();
 </script>
   </body>
